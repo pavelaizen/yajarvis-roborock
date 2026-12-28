@@ -19,6 +19,7 @@ import (
 type vendor struct {
 	prefsLoaded     bool
 	movementScope   map[string][]int64
+	deniedRooms     map[string][]int64
 	scopeInvalid    bool
 	countryOverride string
 	mu              sync.Mutex
@@ -368,5 +369,24 @@ func (v *vendor) checkScope(steps []Step) error {
 	if v.scopeInvalid {
 		return errors.New("invalid movement scope: refusing to move")
 	}
-	return validateScope(steps, v.movementScope)
+	if err := validateScope(steps, v.movementScope); err != nil {
+		return err
+	}
+	for _, step := range steps {
+		denied := v.deniedRooms[step.Robot]
+		if len(denied) == 0 {
+			continue
+		}
+		if step.All || len(step.Rooms) == 0 {
+			return errors.New("full-map cleaning disabled: excluded rooms exist; choose allowed rooms explicitly")
+		}
+		for _, room := range step.Rooms {
+			for _, id := range denied {
+				if id == room {
+					return fmt.Errorf("room %d is excluded from cleaning", id)
+				}
+			}
+		}
+	}
+	return nil
 }

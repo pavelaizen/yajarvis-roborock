@@ -48,7 +48,7 @@ func robotOptions(ds []DeviceInfo) []obj {
 func roomOptions(info DeviceInfo, p preferences) []obj {
 	out := make([]obj, 0, len(info.Rooms))
 	for _, r := range info.Rooms {
-		access := "без ограничений"
+		access := "разрешена"
 		if p.Invalid {
 			access = "заблокирована"
 		} else if len(p.Scope) > 0 {
@@ -58,6 +58,12 @@ func roomOptions(info DeviceInfo, p preferences) []obj {
 					access = "разрешена"
 					break
 				}
+			}
+		}
+		for _, id := range p.Denied[info.ID] {
+			if !p.Invalid && id == r.ID {
+				access = "запрещена"
+				break
 			}
 		}
 		out = append(out, obj{"value": fmt.Sprintf("%s:%d", info.ID, r.ID), "label": r.Name + " · " + access})
@@ -139,14 +145,9 @@ func (v *vendor) wizard(ctx context.Context, action, step, value string) (any, e
 			if e != nil {
 				return nil, e
 			}
-			p := v.currentPrefs()
-			allow := "Разрешить уборку этой комнаты"
-			if len(p.Scope) == 0 {
-				allow = "Ограничить уборку только этой комнатой"
-			}
 			return selectPrompt(roomStep("r", robot, id), rm.Name+": что сделать?", []obj{
 				{"value": "rename", "label": "Переименовать для Джарвиса"},
-				{"value": "allow", "label": allow},
+				{"value": "allow", "label": "Разрешить уборку этой комнаты"},
 				{"value": "deny", "label": "Запретить уборку этой комнаты"},
 			})
 		}
@@ -193,11 +194,17 @@ func (v *vendor) preferencesStatus() string {
 	if !v.prefsLoaded {
 		return "Настройки не загружены."
 	}
-	if len(v.movementScope) == 0 {
-		return "Локальные настройки сохранены. Ограничение по комнатам не задано."
+	scope := v.movementScope
+	heading := "Локальные настройки сохранены. Разрешены только:"
+	if len(scope) == 0 {
+		if len(v.deniedRooms) == 0 {
+			return "Локальные настройки сохранены. Все комнаты разрешены."
+		}
+		scope = v.deniedRooms
+		heading = "Локальные настройки сохранены. Исключены комнаты:"
 	}
-	parts := []string{"Локальные настройки сохранены. Разрешены только:"}
-	for robot, ids := range v.movementScope {
+	parts := []string{heading}
+	for robot, ids := range scope {
 		name := v.aliases[robot]
 		if name == "" {
 			name = "Пылесос"

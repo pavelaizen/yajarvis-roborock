@@ -16,6 +16,7 @@ type preferences struct {
 	Aliases map[string]string            `json:"robot_aliases"`
 	Rooms   map[string]map[string]string `json:"room_aliases"`
 	Scope   map[string][]int64           `json:"movement_scope"`
+	Denied  map[string][]int64           `json:"denied_rooms,omitempty"`
 	Invalid bool                         `json:"scope_invalid"`
 }
 
@@ -46,7 +47,7 @@ func legacyPreferences(settings map[string]any) preferences {
 }
 
 func (v *vendor) prefsLocked() preferences {
-	return preferences{Aliases: v.aliases, Rooms: v.roomAliases, Scope: v.movementScope, Invalid: v.scopeInvalid}
+	return preferences{Aliases: v.aliases, Rooms: v.roomAliases, Scope: v.movementScope, Denied: v.deniedRooms, Invalid: v.scopeInvalid}
 }
 func (v *vendor) applyPrefsLocked(p preferences) {
 	if p.Aliases == nil {
@@ -61,6 +62,7 @@ func (v *vendor) applyPrefsLocked(p preferences) {
 	v.aliases = p.Aliases
 	v.roomAliases = p.Rooms
 	v.movementScope = p.Scope
+	v.deniedRooms = p.Denied
 	v.scopeInvalid = p.Invalid
 }
 func (v *vendor) loadPreferencesLocked(settings map[string]any) {
@@ -141,8 +143,20 @@ func (p *preferences) editRoom(robot string, id int64, action, value string) err
 		}
 		p.Rooms[robot][fmt.Sprint(id)] = label
 	case "allow":
-		if p.Scope == nil {
-			p.Scope = map[string][]int64{}
+		if len(p.Scope) == 0 {
+			ids := p.Denied[robot]
+			out := make([]int64, 0, len(ids))
+			for _, x := range ids {
+				if x != id {
+					out = append(out, x)
+				}
+			}
+			if len(out) == 0 {
+				delete(p.Denied, robot)
+			} else {
+				p.Denied[robot] = out
+			}
+			return nil
 		}
 		for _, x := range p.Scope[robot] {
 			if x == id {
@@ -152,7 +166,16 @@ func (p *preferences) editRoom(robot string, id int64, action, value string) err
 		p.Scope[robot] = append(p.Scope[robot], id)
 	case "deny":
 		if len(p.Scope) == 0 {
-			return errors.New("Сначала выберите хотя бы одну разрешённую комнату, чтобы включить ограничение")
+			if p.Denied == nil {
+				p.Denied = map[string][]int64{}
+			}
+			for _, x := range p.Denied[robot] {
+				if x == id {
+					return nil
+				}
+			}
+			p.Denied[robot] = append(p.Denied[robot], id)
+			return nil
 		}
 		ids := p.Scope[robot]
 		out := make([]int64, 0, len(ids))
