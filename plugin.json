@@ -1,8 +1,8 @@
 {
   "id": "roborock-control",
   "name": "Roborock",
-  "version": "0.1.4",
-  "description": "Управление Roborock и поэтапная уборка. Подключение сохраняется на колонке; повторный вход нужен только при истечении сессии.",
+  "version": "0.1.6",
+  "description": "Голосовое управление пылесосами Roborock, комнаты и последовательная уборка. Работает прямо на колонке.",
   "author": "pavelaizen",
   "homepage": "https://github.com/pavelaizen/yajarvis-roborock",
   "kind": "rust",
@@ -10,8 +10,8 @@
   "api": 1,
   "main": "roborock-control",
   "category": "home",
-  "icon": "home",
-  "min_core": "0.11.0",
+  "icon": "icon.svg",
+  "min_core": "0.11.2",
   "provides": [
     "tools"
   ],
@@ -19,63 +19,55 @@
   "settings": [
     {
       "key": "enable_cleaning",
-      "label": "Enable robot movement (after read-only test)",
+      "label": "Разрешить управление пылесосами",
       "type": "bool",
-      "default": false
-    },
-    {
-      "key": "movement_scope",
-      "label": "Разрешённые зоны уборки (JSON, необязательно)",
-      "type": "textarea",
-      "default": "{}",
-      "hint": "Ограничение запуска только указанными зонами; полная уборка запрещена при непустом списке. Пример: { \"rr-ID\": [19] }. {} = без ограничения."
+      "default": false,
+      "hint": "Включите после подключения и проверки комнат. Выключение запрещает новые команды, но не останавливает уже движущийся робот."
     },
     {
       "key": "country_override",
-      "label": "Account country (ISO, optional)",
+      "label": "Страна аккаунта (если не определилась)",
       "type": "text",
       "default": "",
-      "hint": "Only required when Roborock returns no country; e.g. IL, DE, US."
-    },
-    {
-      "key": "robot_aliases",
-      "label": "Robot aliases (JSON: ID → name)",
-      "type": "textarea",
-      "default": "{}",
-      "hint": "Example: { \"rr-ID\": \"black robot\" }. Use Discover robots for IDs."
-    },
-    {
-      "key": "room_aliases",
-      "label": "Room aliases (JSON: robot ID → room ID → name)",
-      "type": "textarea",
-      "default": "{}",
-      "hint": "Example: { \"rr-ID\": { \"18\": \"bathroom\" } }. Only current map IDs are accepted."
+      "hint": "Оставьте пустым для автоопределения. Если вход не удаётся, укажите код страны аккаунта, например IL, DE, US."
     }
   ],
   "actions": [
     {
-      "id": "account-status",
-      "label": "Проверить подключение аккаунта"
+      "id": "login",
+      "label": "Подключить аккаунт Roborock"
     },
     {
-      "id": "login",
-      "label": "Подключить / переподключить Roborock"
+      "id": "account-status",
+      "label": "Проверить подключение"
     },
     {
       "id": "discover",
-      "label": "Discover robots"
+      "label": "Найти пылесосы"
     },
     {
-      "id": "plan-status",
-      "label": "Cleaning plan status"
+      "id": "rename-robot",
+      "label": "Дать имя пылесосу"
     },
     {
-      "id": "inspect-status",
-      "label": "Inspect robot status (read only)"
+      "id": "manage-rooms",
+      "label": "Комнаты и разрешения уборки"
+    },
+    {
+      "id": "preferences-status",
+      "label": "Проверить настройки доступа"
     },
     {
       "id": "inspect-rooms",
-      "label": "Inspect active rooms (read only)"
+      "label": "Посмотреть активные комнаты"
+    },
+    {
+      "id": "inspect-status",
+      "label": "Проверить состояние пылесоса"
+    },
+    {
+      "id": "plan-status",
+      "label": "Статус плана уборки"
     }
   ]
 }

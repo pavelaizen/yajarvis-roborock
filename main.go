@@ -47,6 +47,13 @@ func panel(ctx context.Context, v *vendor, j *jobs, p json.RawMessage) (any, err
 		return nil, errors.New("invalid panel request")
 	}
 	switch q.Action {
+	case "rename-robot", "manage-rooms":
+		if j.busy() {
+			return nil, errors.New("Сначала завершите или отмените текущую уборку")
+		}
+		return v.wizard(ctx, q.Action, q.Step, q.Value)
+	case "preferences-status":
+		return obj{"message": v.preferencesStatus()}, nil
 	case "login":
 		if j.busy() {
 			return nil, errors.New("cancel cleaning plan before signing in")
@@ -81,10 +88,10 @@ func panel(ctx context.Context, v *vendor, j *jobs, p json.RawMessage) (any, err
 		}
 		msg := []string{}
 		for _, d := range devices {
-			msg = append(msg, fmt.Sprintf("%s (%s)", d.Name, d.ID))
+			msg = append(msg, fmt.Sprintf("%s (%s)", d.Name, d.Model))
 		}
 		if len(msg) == 0 {
-			return obj{"message": "No supported V1 Roborock vacuums found"}, nil
+			return obj{"message": "Совместимые роботы Roborock не найдены"}, nil
 		}
 		result := strings.Join(msg, "; ")
 		if len([]rune(result)) > 450 {
@@ -99,12 +106,12 @@ func panel(ctx context.Context, v *vendor, j *jobs, p json.RawMessage) (any, err
 			}
 			options := []obj{}
 			for _, d := range devices {
-				options = append(options, obj{"value": d.ID, "label": d.Name + " (" + d.ID + ")"})
+				options = append(options, obj{"value": d.ID, "label": d.Name + " (" + d.Model + ")"})
 			}
 			if len(options) == 0 {
-				return obj{"message": "No supported robots found"}, nil
+				return obj{"message": "Пылесосы не найдены"}, nil
 			}
-			return obj{"prompt": obj{"step": "robot", "type": "select", "label": "Select a robot", "options": options}}, nil
+			return obj{"prompt": obj{"step": "robot", "type": "select", "label": "Выберите пылесос", "options": options}}, nil
 		}
 		if q.Step != "robot" {
 			return nil, errors.New("invalid robot selection")
@@ -171,7 +178,7 @@ func callTool(ctx context.Context, v *vendor, j *jobs, p json.RawMessage) (any, 
 		return obj{"robot": a.Robot, "docked": snap.Docked, "active": snap.Active, "paused": snap.Paused, "error_free": snap.ErrorFree, "battery": st.Battery, "state": st.State}, nil
 	case "roborock_plan":
 		if !v.cleaningEnabled() {
-			return nil, errors.New("Cleaning is disabled for read-only testing. Enable it in plugin settings after verification.")
+			return nil, errors.New("Управление уборкой выключено. Включите его в настройках плагина.")
 		}
 		return j.start(a.Steps)
 	case "roborock_plan_status":

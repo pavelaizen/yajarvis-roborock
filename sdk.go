@@ -17,6 +17,7 @@ import (
 )
 
 type vendor struct {
+	prefsLoaded     bool
 	movementScope   map[string][]int64
 	scopeInvalid    bool
 	countryOverride string
@@ -77,25 +78,7 @@ func (v *vendor) configured(settings map[string]any) {
 	defer v.mu.Unlock()
 	v.enableCleaning, _ = settings["enable_cleaning"].(bool)
 	v.countryOverride, _ = settings["country_override"].(string)
-	v.scopeInvalid = false
-	v.movementScope = nil
-	if raw, ok := settings["movement_scope"].(string); ok && strings.TrimSpace(raw) != "" {
-		if json.Unmarshal([]byte(raw), &v.movementScope) != nil || v.movementScope == nil {
-			v.scopeInvalid = true
-		}
-	}
-	var a map[string]string
-	var rooms map[string]map[string]string
-	if s, ok := settings["robot_aliases"].(string); ok && json.Unmarshal([]byte(s), &a) == nil && a != nil {
-		v.aliases = a
-	} else {
-		v.aliases = map[string]string{}
-	}
-	if s, ok := settings["room_aliases"].(string); ok && json.Unmarshal([]byte(s), &rooms) == nil && rooms != nil {
-		v.roomAliases = rooms
-	} else {
-		v.roomAliases = map[string]map[string]string{}
-	}
+	v.loadPreferencesLocked(settings)
 }
 func (v *vendor) requestCode(ctx context.Context, email string) error {
 	if !strings.Contains(email, "@") || len(email) > 254 {
@@ -260,7 +243,7 @@ func (v *vendor) sessionRooms(ctx context.Context, id string, s *r.DeviceSession
 			label = alias
 		}
 		if label == "" {
-			label = fmt.Sprintf("Room %d (unnamed)", n)
+			label = fmt.Sprintf("Комната %d (без названия)", n)
 		}
 		out.Rooms = append(out.Rooms, Room{ID: n, Name: label})
 	}
