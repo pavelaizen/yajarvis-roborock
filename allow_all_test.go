@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestAllowAllRequiresConfirmationAndPersists(t *testing.T) {
@@ -50,5 +51,17 @@ func TestAllowAllRequiresConfirmationAndPersists(t *testing.T) {
 	fresh.configured(map[string]any{"enable_cleaning": false})
 	if fresh.checkScope(forbidden) == nil {
 		t.Fatal("global movement switch ignored")
+	}
+}
+
+func TestAllowAllPromptFitsPanelContract(t *testing.T) {
+	raw, _ := json.Marshal(obj{"action": "allow-all-rooms"})
+	out, err := panel(context.Background(), &vendor{}, &jobs{}, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prm := out.(obj)["prompt"].(obj)
+	if utf8.RuneCountInString(prm["label"].(string)) > 120 {
+		t.Fatal("prompt exceeds host label length")
 	}
 }

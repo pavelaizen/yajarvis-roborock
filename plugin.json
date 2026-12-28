@@ -1,7 +1,7 @@
 {
   "id": "roborock-control",
   "name": "Roborock",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "Голосовое управление пылесосами Roborock, комнаты и последовательная уборка. Работает прямо на колонке.",
   "author": "pavelaizen",
   "homepage": "https://github.com/pavelaizen/yajarvis-roborock",

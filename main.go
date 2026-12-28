@@ -58,7 +58,7 @@ func panel(ctx context.Context, v *vendor, j *jobs, p json.RawMessage) (any, err
 		}
 		switch q.Step {
 		case "":
-			return selectPrompt("allow-all-confirm", "Разрешить уборку всех комнат на всех подключённых пылесосах? Это снимет индивидуальные ограничения, но не запустит уборку.", []obj{
+			return selectPrompt("allow-all-confirm", "Разрешить все комнаты на всех пылесосах? Ограничения будут сняты, уборка не начнётся.", []obj{
 				{"value": "cancel", "label": "Нет, оставить ограничения"},
 				{"value": "confirm", "label": "Да, разрешить все комнаты"},
 			})
