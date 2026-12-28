@@ -32,9 +32,9 @@ func tools() []obj {
 		tool("roborock_list", "Discover Roborock vacuums and their names/aliases. Use this before deciding which robot is requested. No other smart-home tool should be used for Roborock.", props(obj{})),
 		tool("roborock_rooms", "Read current map room IDs and names for a specific robot. Never guess an unnamed room; ask user to configure its alias. Use before submitting room cleaning.", props(obj{"robot": id}, "robot")),
 		tool("roborock_status", "Read actual robot dock/cleaning/error/battery state.", props(obj{"robot": id}, "robot")),
-		tool("roborock_plan", "Queue one or multiple ordered cleaning steps, based on explicit user intent. Returns queued/validating, not completion. Subsequent steps start only after successful verified cleaning and dock return. Never submit a second plan to retry uncertainty.", props(obj{"steps": obj{"type": "array", "minItems": 1, "maxItems": 8, "items": step}}, "steps")),
+		tool("roborock_plan", "Queue cleaning steps. Different robots and recognized non-overlapping rooms run concurrently; conflicting or ambiguous rooms, full-map cleaning and same robot run in order. Set sequential=true if the user explicitly says then/after. Returns validating, not completion. Never submit another plan to retry uncertainty.", props(obj{"steps": obj{"type": "array", "minItems": 1, "maxItems": 8, "items": step}, "sequential": obj{"type": "boolean", "description": "True when user explicitly requests a sequence; otherwise automatically parallelize non-overlapping rooms."}}, "steps")),
 		tool("roborock_plan_status", "Read queue state and confirmed outcomes; say status exactly, not just 'done'.", props(obj{})),
-		tool("roborock_cancel_plan", "Cancel the queued plan and prevent remaining stages; does not physically stop the active robot.", props(obj{})),
+		tool("roborock_cancel_plan", "Cancel the queued plan and prevent remaining stages; does not physically stop already active robots.", props(obj{})),
 		tool("roborock_return_dock", "Returns explicitly selected robot to dock and cancels any pending plan. Use only when user requests stop/return to dock.", props(obj{"robot": id}, "robot")),
 	}
 }
@@ -220,8 +220,9 @@ func callTool(ctx context.Context, v *vendor, j *jobs, p json.RawMessage) (any, 
 		return nil, errors.New("invalid request")
 	}
 	var a struct {
-		Robot string
-		Steps []Step
+		Robot      string
+		Steps      []Step
+		Sequential bool
 	}
 	if len(q.Arguments) != 0 {
 		if e := json.Unmarshal(q.Arguments, &a); e != nil {
@@ -248,7 +249,7 @@ func callTool(ctx context.Context, v *vendor, j *jobs, p json.RawMessage) (any, 
 		if !v.cleaningEnabled() {
 			return nil, errors.New("Управление уборкой выключено. Включите его в настройках плагина.")
 		}
-		return j.start(a.Steps)
+		return j.start(a.Steps, a.Sequential)
 	case "roborock_plan_status":
 		return j.status(), nil
 	case "roborock_cancel_plan":

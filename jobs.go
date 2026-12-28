@@ -7,17 +7,25 @@ import (
 	"fmt"
 	r "github.com/portpowered/go-roborock/pkg/roborock"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
 
-type Job struct {
-	ID      string `json:"id"`
+type StepState struct {
 	Status  string `json:"status"`
-	Step    int    `json:"step"`
-	Total   int    `json:"total"`
 	Message string `json:"message"`
-	Steps   []Step `json:"steps"`
+}
+
+type Job struct {
+	ID         string      `json:"id"`
+	Status     string      `json:"status"`
+	Step       int         `json:"step"`
+	Total      int         `json:"total"`
+	Message    string      `json:"message"`
+	Steps      []Step      `json:"steps"`
+	Sequential bool        `json:"sequential"`
+	StepStates []StepState `json:"step_states,omitempty"`
 }
 type jobs struct {
 	mu     sync.Mutex
@@ -38,25 +46,51 @@ func newJobs(v *vendor) *jobs {
 	}
 	return j
 }
-func (j *jobs) status() Job { j.mu.Lock(); defer j.mu.Unlock(); return j.job }
-func (j *jobs) busy() bool  { j.mu.Lock(); defer j.mu.Unlock(); return j.cancel != nil }
-func (j *jobs) update(ctx context.Context, status string, step int, msg string) error {
+func (j *jobs) status() Job {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	out := j.job
+	out.StepStates = append([]StepState(nil), out.StepStates...)
+	return out
+}
+func (j *jobs) busy() bool { j.mu.Lock(); defer j.mu.Unlock(); return j.cancel != nil }
+func (j *jobs) updateStep(ctx context.Context, step int, status, msg string) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	next := j.job
-	next.Status = status
-	next.Step = step
-	next.Message = msg
+	if step < 1 || step > len(next.Steps) {
+		return errors.New("invalid step")
+	}
+	next.StepStates = append([]StepState(nil), next.StepStates...)
+	if len(next.StepStates) != len(next.Steps) {
+		next.StepStates = make([]StepState, len(next.Steps))
+		for i := range next.StepStates {
+			next.StepStates[i].Status = "pending"
+		}
+	}
+	next.StepStates[step-1] = StepState{Status: status, Message: msg}
+	next.Status = "running"
+	next.Step = 0
+	parts := []string{}
+	for i, st := range next.StepStates {
+		if st.Status == "complete" {
+			next.Step++
+		}
+		if st.Status != "pending" {
+			parts = append(parts, fmt.Sprintf("step %d %s: %s", i+1, st.Status, st.Message))
+		}
+	}
+	next.Message = strings.Join(parts, "; ")
 	if e := savePrivate("job.json", next); e != nil {
 		return errors.New("could not persist cleaning plan")
 	}
 	j.job = next
 	return nil
 }
-func (j *jobs) start(steps []Step) (Job, error) {
+func (j *jobs) start(steps []Step, sequential bool) (Job, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.cancel != nil {
@@ -87,14 +121,14 @@ func (j *jobs) start(steps []Step) (Job, error) {
 	}
 	j.vendor.mu.Unlock()
 	ctx, cancel := context.WithCancel(context.Background())
-	next := Job{ID: fmt.Sprintf("%d", time.Now().UnixNano()), Status: "validating", Total: len(steps), Steps: steps, Message: "Checking every step; no robot has started yet"}
+	next := Job{ID: fmt.Sprintf("%d", time.Now().UnixNano()), Status: "validating", Total: len(steps), Steps: steps, Sequential: sequential, Message: "Checking every step; no robot has started yet"}
 	if e := savePrivate("job.json", next); e != nil {
 		cancel()
 		return Job{}, errors.New("could not persist cleaning plan")
 	}
 	j.cancel = cancel
 	j.job = next
-	go j.run(ctx, steps)
+	go j.run(ctx, steps, sequential)
 	return next, nil
 }
 func (j *jobs) stop() Job {
@@ -108,8 +142,8 @@ func (j *jobs) stop() Job {
 	}
 	return j.job
 }
-func (j *jobs) run(ctx context.Context, steps []Step) {
-	err := j.execute(ctx, steps)
+func (j *jobs) run(ctx context.Context, steps []Step, sequential bool) {
+	err := j.execute(ctx, steps, sequential)
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if ctx.Err() != nil {
@@ -128,7 +162,7 @@ func (j *jobs) run(ctx context.Context, steps []Step) {
 	}
 	j.cancel = nil
 }
-func (j *jobs) execute(ctx context.Context, steps []Step) error {
+func (j *jobs) execute(ctx context.Context, steps []Step, sequential bool) error {
 	// Verify all requested rooms before the first command.
 	inventory := map[string]DeviceInfo{}
 	for _, s := range steps {
@@ -163,20 +197,23 @@ func (j *jobs) execute(ctx context.Context, steps []Step) error {
 	if e := validatePlan(steps, inventory); e != nil {
 		return e
 	}
-	for i, s := range steps {
+	batches := planBatches(steps, inventory, sequential)
+	return runBatches(ctx, batches, func(ctx context.Context, i int) error {
+		s := steps[i]
 		if e := j.vendor.checkScope([]Step{s}); e != nil {
 			return e
 		}
-		if e := j.update(ctx, "running", i+1, "Checking robot at dock and mode"); e != nil {
+		if e := j.updateStep(ctx, i+1, "running", "Checking robot at dock and mode"); e != nil {
 			return e
 		}
-		if e := j.executeStep(ctx, s, i+1); e != nil {
-			return fmt.Errorf("step %d: %s; remaining steps not started", i+1, e)
+		if e := j.executeStep(ctx, s, i+1, inventory[s.Robot]); e != nil {
+			_ = j.updateStep(ctx, i+1, "failed", e.Error())
+			return e
 		}
-	}
-	return nil
+		return j.updateStep(ctx, i+1, "complete", "Successful cleaning record and return to dock verified")
+	})
 }
-func (j *jobs) executeStep(ctx context.Context, step Step, index int) error {
+func (j *jobs) executeStep(ctx context.Context, step Step, index int, preflight DeviceInfo) error {
 	life, end := context.WithTimeout(ctx, 6*time.Hour+2*time.Minute)
 	defer end()
 	// OpenDevice binds the session lifetime to its opening context.
@@ -213,6 +250,23 @@ func (j *jobs) executeStep(ctx context.Context, step Step, index int) error {
 		if e = validatePlan([]Step{step}, map[string]DeviceInfo{step.Robot: info}); e != nil {
 			return e
 		}
+		for _, id := range step.Rooms {
+			var before, after string
+			for _, r := range preflight.Rooms {
+				if r.ID == id {
+					before = r.Name
+				}
+			}
+			for _, r := range info.Rooms {
+				if r.ID == id {
+					after = r.Name
+				}
+			}
+			if before == "" || before != after {
+				return errors.New("room mapping changed since preflight; no cleaning command sent")
+			}
+		}
+
 	}
 	snap, st, e := getSnap(c, s)
 	if e != nil {
@@ -227,7 +281,7 @@ func (j *jobs) executeStep(ctx context.Context, step Step, index int) error {
 	if e = ctx.Err(); e != nil {
 		return e
 	}
-	if e = j.update(ctx, "running", index, "Sending one cleaning command"); e != nil {
+	if e = j.updateStep(ctx, index, "running", "Sending one cleaning command"); e != nil {
 		return e
 	}
 	if e := j.vendor.checkScope([]Step{step}); e != nil {
@@ -243,7 +297,7 @@ func (j *jobs) executeStep(ctx context.Context, step Step, index int) error {
 	if e != nil || !ack.Acknowledged {
 		return errors.New("start was not confirmed; no automatic retry")
 	}
-	if e = j.update(ctx, "running", index, "Command accepted; waiting for actual cleaning"); e != nil {
+	if e = j.updateStep(ctx, index, "running", "Command accepted; waiting for actual cleaning"); e != nil {
 		return e
 	}
 	cancel()
@@ -272,7 +326,7 @@ func (j *jobs) executeStep(ctx context.Context, step Step, index int) error {
 		}
 		if ss.Active && !started {
 			started = true
-			if e = j.update(ctx, "running", index, "Cleaning observed; waiting for successful return to dock"); e != nil {
+			if e = j.updateStep(ctx, index, "running", "Cleaning observed; waiting for successful return to dock"); e != nil {
 				done()
 				return e
 			}
