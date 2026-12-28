@@ -1,0 +1,8 @@
+/roborock-arm64
+/roborock-armv7
+/roborock-test
+/jarvis-plugin-*.zip
+/.diagnostic/
+/account.json
+/job.json
+/.private-*

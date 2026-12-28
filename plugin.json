@@ -1,0 +1,74 @@
+{
+  "id": "roborock-control",
+  "name": "Roborock",
+  "version": "0.1.3",
+  "description": "Управление Roborock и поэтапная уборка. Подключение сохраняется на колонке; повторный вход нужен только при истечении сессии.",
+  "author": "pavelaizen",
+  "homepage": "https://github.com/pavelaizen/yajarvis-roborock",
+  "kind": "rust",
+  "arch": "armv7",
+  "api": 1,
+  "main": "roborock-control",
+  "category": "home",
+  "icon": "home",
+  "min_core": "0.11.0",
+  "provides": [
+    "tools"
+  ],
+  "permissions": [],
+  "settings": [
+    {
+      "key": "enable_cleaning",
+      "label": "Enable robot movement (after read-only test)",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "country_override",
+      "label": "Account country (ISO, optional)",
+      "type": "text",
+      "default": "",
+      "hint": "Only required when Roborock returns no country; e.g. IL, DE, US."
+    },
+    {
+      "key": "robot_aliases",
+      "label": "Robot aliases (JSON: ID → name)",
+      "type": "textarea",
+      "default": "{}",
+      "hint": "Example: { \"rr-ID\": \"black robot\" }. Use Discover robots for IDs."
+    },
+    {
+      "key": "room_aliases",
+      "label": "Room aliases (JSON: robot ID → room ID → name)",
+      "type": "textarea",
+      "default": "{}",
+      "hint": "Example: { \"rr-ID\": { \"18\": \"bathroom\" } }. Only current map IDs are accepted."
+    }
+  ],
+  "actions": [
+    {
+      "id": "account-status",
+      "label": "Проверить подключение аккаунта"
+    },
+    {
+      "id": "login",
+      "label": "Подключить / переподключить Roborock"
+    },
+    {
+      "id": "discover",
+      "label": "Discover robots"
+    },
+    {
+      "id": "plan-status",
+      "label": "Cleaning plan status"
+    },
+    {
+      "id": "inspect-status",
+      "label": "Inspect robot status (read only)"
+    },
+    {
+      "id": "inspect-rooms",
+      "label": "Inspect active rooms (read only)"
+    }
+  ]
+}
