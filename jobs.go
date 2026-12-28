@@ -62,6 +62,9 @@ func (j *jobs) start(steps []Step) (Job, error) {
 	if j.cancel != nil {
 		return Job{}, errors.New("a cleaning plan is already running")
 	}
+	if e := j.vendor.checkScope(steps); e != nil {
+		return Job{}, e
+	}
 	// All room ids are re-read before movement; preliminary validation is intentionally structural.
 	d := map[string]DeviceInfo{}
 	for _, s := range steps {
@@ -161,6 +164,9 @@ func (j *jobs) execute(ctx context.Context, steps []Step) error {
 		return e
 	}
 	for i, s := range steps {
+		if e := j.vendor.checkScope([]Step{s}); e != nil {
+			return e
+		}
 		if e := j.update(ctx, "running", i+1, "Checking robot at dock and mode"); e != nil {
 			return e
 		}
@@ -222,6 +228,9 @@ func (j *jobs) executeStep(ctx context.Context, step Step, index int) error {
 		return e
 	}
 	if e = j.update(ctx, "running", index, "Sending one cleaning command"); e != nil {
+		return e
+	}
+	if e := j.vendor.checkScope([]Step{step}); e != nil {
 		return e
 	}
 	start := time.Now()

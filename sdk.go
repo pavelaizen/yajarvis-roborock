@@ -17,6 +17,8 @@ import (
 )
 
 type vendor struct {
+	movementScope   map[string][]int64
+	scopeInvalid    bool
 	countryOverride string
 	mu              sync.Mutex
 	client          *r.Client
@@ -75,6 +77,13 @@ func (v *vendor) configured(settings map[string]any) {
 	defer v.mu.Unlock()
 	v.enableCleaning, _ = settings["enable_cleaning"].(bool)
 	v.countryOverride, _ = settings["country_override"].(string)
+	v.scopeInvalid = false
+	v.movementScope = nil
+	if raw, ok := settings["movement_scope"].(string); ok && strings.TrimSpace(raw) != "" {
+		if json.Unmarshal([]byte(raw), &v.movementScope) != nil || v.movementScope == nil {
+			v.scopeInvalid = true
+		}
+	}
 	var a map[string]string
 	var rooms map[string]map[string]string
 	if s, ok := settings["robot_aliases"].(string); ok && json.Unmarshal([]byte(s), &a) == nil && a != nil {
@@ -354,4 +363,16 @@ func completeCountry(l *r.LoginContext, override string) error {
 		l.Country = country
 	}
 	return nil
+}
+
+func (v *vendor) checkScope(steps []Step) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if !v.enableCleaning {
+		return errors.New("movement disabled")
+	}
+	if v.scopeInvalid {
+		return errors.New("invalid movement scope: refusing to move")
+	}
+	return validateScope(steps, v.movementScope)
 }

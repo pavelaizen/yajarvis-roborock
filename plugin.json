@@ -1,7 +1,7 @@
 {
   "id": "roborock-control",
   "name": "Roborock",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Управление Roborock и поэтапная уборка. Подключение сохраняется на колонке; повторный вход нужен только при истечении сессии.",
   "author": "pavelaizen",
   "homepage": "https://github.com/pavelaizen/yajarvis-roborock",
@@ -22,6 +22,13 @@
       "label": "Enable robot movement (after read-only test)",
       "type": "bool",
       "default": false
+    },
+    {
+      "key": "movement_scope",
+      "label": "Разрешённые зоны уборки (JSON, необязательно)",
+      "type": "textarea",
+      "default": "{}",
+      "hint": "Ограничение запуска только указанными зонами; полная уборка запрещена при непустом списке. Пример: { \"rr-ID\": [19] }. {} = без ограничения."
     },
     {
       "key": "country_override",

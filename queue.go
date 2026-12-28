@@ -67,3 +67,25 @@ func validatePlan(steps []Step, devices map[string]DeviceInfo) error {
 func completed(s snapshot, r record, start time.Time, observedStart, cancelled bool) bool {
 	return observedStart && !cancelled && s.Docked && s.ErrorFree && r.Complete && r.Begin >= start.Unix() && r.End >= r.Begin
 }
+
+func validateScope(steps []Step, scope map[string][]int64) error {
+	if len(scope) == 0 {
+		return nil
+	}
+	for _, step := range steps {
+		ids, ok := scope[step.Robot]
+		if !ok || step.All || len(step.Rooms) == 0 {
+			return errors.New("step is outside allowed room scope; full-map cleaning disabled")
+		}
+		allowed := map[int64]bool{}
+		for _, id := range ids {
+			allowed[id] = true
+		}
+		for _, id := range step.Rooms {
+			if !allowed[id] {
+				return fmt.Errorf("room %d is outside allowed scope", id)
+			}
+		}
+	}
+	return nil
+}
