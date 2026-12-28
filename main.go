@@ -52,6 +52,34 @@ func panel(ctx context.Context, v *vendor, j *jobs, p json.RawMessage) (any, err
 			return nil, errors.New("Сначала завершите или отмените текущую уборку")
 		}
 		return v.wizard(ctx, q.Action, q.Step, q.Value)
+	case "allow-all-rooms":
+		if j.busy() {
+			return nil, errors.New("Сначала завершите или отмените текущую уборку")
+		}
+		switch q.Step {
+		case "":
+			return selectPrompt("allow-all-confirm", "Разрешить уборку всех комнат на всех подключённых пылесосах? Это снимет индивидуальные ограничения, но не запустит уборку.", []obj{
+				{"value": "cancel", "label": "Нет, оставить ограничения"},
+				{"value": "confirm", "label": "Да, разрешить все комнаты"},
+			})
+		case "allow-all-confirm":
+			if q.Value == "cancel" {
+				return obj{"message": "Ограничения оставлены без изменений."}, nil
+			}
+			if q.Value != "confirm" {
+				return nil, errors.New("Неизвестное действие")
+			}
+			if err := v.editPreferences(func(p *preferences) error {
+				p.Scope = map[string][]int64{}
+				p.Denied = nil
+				return nil
+			}); err != nil {
+				return nil, err
+			}
+			return obj{"message": "Все комнаты разрешены на всех пылесосах. Уборка не запущена."}, nil
+		default:
+			return nil, errors.New("Некорректный шаг")
+		}
 	case "preferences-status":
 		return obj{"message": v.preferencesStatus()}, nil
 	case "login":
