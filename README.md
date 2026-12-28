@@ -3,7 +3,7 @@ Native plugin for YaJarvis 0.11+ (ARM64 and ARMv7). Runs directly on the speaker
  
 ## Setup
 1. Install the matching ZIP through Settings → Plugins → Plugin from file.
-2. Connect the Roborock account using a one-time email verification code. The account session is saved locally in the plugin data directory, not included in logs or releases.
+2. Open “Аккаунт Roborock”. If not connected, sign in using a one-time email verification code; if already connected, check the connection or explicitly disconnect. Disconnect removes the local session only, preserving room preferences. The account session is saved locally in the plugin data directory, not included in logs or releases.
 3. Check account connection and discover robots. Open “Дать имя пылесосу” to change the voice name; open “Комнаты и разрешения уборки” to select a robot and room, set an alias or explicitly allow/block cleaning. Names come from the active Roborock map; do not guess unnamed rooms. The original maps are unchanged. No JSON entry is needed. An existing access list is preserved during migration.
 4. Enable “Разрешить управление пылесосами” after verifying the account and rooms. Use the assistant to ask for a single or ordered multi-step plan, or inspect the plan status.
 

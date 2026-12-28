@@ -60,13 +60,53 @@ func panel(ctx context.Context, v *vendor, j *jobs, p json.RawMessage) (any, err
 		}
 		switch q.Step {
 		case "":
+			if _, e := v.account(); e == nil {
+				return selectPrompt("account-menu", "Аккаунт Roborock подключён", []obj{
+					{"value": "check", "label": "Проверить подключение"},
+					{"value": "disconnect", "label": "Отключить аккаунт"},
+					{"value": "close", "label": "Закрыть"},
+				})
+			}
 			return prompt("email", "text", "Roborock account email"), nil
+		case "account-menu":
+			switch q.Value {
+			case "check":
+				devices, e := v.discover(ctx)
+				if e != nil {
+					return obj{"message": "Данные входа сохранены, но Roborock сейчас недоступен."}, nil
+				}
+				return obj{"message": accountStatusText(devices)}, nil
+			case "disconnect":
+				return selectPrompt("disconnect-confirm", "Отключить Roborock от этой колонки? Карты и имена сохранятся.", []obj{
+					{"value": "cancel", "label": "Нет, оставить подключение"},
+					{"value": "confirm", "label": "Да, отключить аккаунт"},
+				})
+			case "close":
+				return obj{"message": "Аккаунт оставлен подключённым."}, nil
+			}
+		case "disconnect-confirm":
+			if q.Value == "cancel" {
+				return obj{"message": "Аккаунт оставлен подключённым."}, nil
+			}
+			if q.Value != "confirm" {
+				return nil, errors.New("Неизвестное действие")
+			}
+			if e := v.disconnectAccount(); e != nil {
+				return nil, e
+			}
+			return obj{"message": "Аккаунт отключён от колонки. Настройки комнат сохранены. Для нового входа откройте «Аккаунт Roborock»."}, nil
 		case "email":
+			if _, e := v.account(); e == nil {
+				return nil, errors.New("Аккаунт уже подключён; отключите его перед новым входом")
+			}
 			if e := v.requestCode(ctx, strings.TrimSpace(q.Value)); e != nil {
 				return nil, e
 			}
 			return obj{"message": "Roborock sent a verification code", "prompt": obj{"step": "code", "type": "password", "label": "Email verification code"}}, nil
 		case "code":
+			if _, e := v.account(); e == nil {
+				return nil, errors.New("Аккаунт уже подключён")
+			}
 			if e := v.loginCode(ctx, strings.TrimSpace(q.Value)); e != nil {
 				return nil, e
 			}

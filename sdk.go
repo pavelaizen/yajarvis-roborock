@@ -143,6 +143,17 @@ func (v *vendor) loginCode(ctx context.Context, code string) error {
 	v.mu.Unlock()
 	return nil
 }
+func (v *vendor) disconnectAccount() error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if e := os.Remove("account.json"); e != nil && !os.IsNotExist(e) {
+		return errors.New("Не удалось удалить локальную сессию Roborock")
+	}
+	v.auth = nil
+	v.login = nil
+	v.devices = map[string]r.Device{}
+	return nil
+}
 func (v *vendor) account() (r.AuthContext, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
