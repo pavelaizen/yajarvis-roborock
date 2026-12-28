@@ -1,16 +1,47 @@
-# Roborock for YaJarvis (development preview)
-Native plugin for YaJarvis 0.11+ (ARM64 and ARMv7). Runs directly on the speaker and talks to the Roborock cloud using the pinned Apache-2.0 go-roborock SDK. No Home Assistant, server, or local-network access required. The protocol is unofficial and can change.
- 
-## Setup
-1. Install the matching ZIP through Settings → Plugins → Plugin from file.
-2. Open “Аккаунт Roborock”. If not connected, sign in using a one-time email verification code; if already connected, check the connection or explicitly disconnect. Disconnect removes the local session only, preserving room preferences. The account session is saved locally in the plugin data directory, not included in logs or releases.
-3. Check account connection and discover robots. Open “Дать имя пылесосу” to change the voice name; open “Комнаты и разрешения уборки” to select a robot and room, set an alias or explicitly allow/block cleaning. Names come from the active Roborock map; do not guess unnamed rooms. The original maps are unchanged. No JSON entry is needed. All rooms are allowed by default; exclusions can be toggled individually. Full-map cleaning is blocked when a robot has excluded rooms; explicitly request the allowed rooms instead. Existing access lists are preserved during migration.
-4. Enable “Разрешить управление пылесосами” after verifying the account and rooms. Use the assistant to ask for a single or ordered multi-step plan, or inspect the plan status.
+# Roborock для YaJarvis
 
-## Safety and compatibility
-Preview supports V1 robot vacuums only. Read-only account discovery, map and status have been tested on S7 MaxV and Qrevo Curv (ARM64 runtime). Physical S7 dry cleaning, Qrevo mop preparation/actual segment cleaning and cancellation/return-to-dock have been observed; successful complete sequential cleaning is still pending before public release. Active-map room IDs must be explicit. The queue rejects ambiguous, invalid or stale IDs, checks mode/status, and waits for a fresh success record plus docking. It never retries an uncertain start and does not auto-resume after restart. Cancelling a queue prevents further steps but does not itself stop the robot; ask for return to dock if required.
- 
+Нативный плагин для управления роботами-пылесосами Roborock с Яндекс Станции, на которой установлен [YaJarvis](https://github.com/newfpv/YaJarvis). Работает прямо на колонке через облако Roborock, без отдельного сервера и без Home Assistant.
+
+**Версия 0.1.8 — ранняя публичная версия.** Проверены подключение аккаунта, карты, статусы, реальный запуск уборки комнат и возврат на станцию на Roborock S7 MaxV и Qrevo Curv (ARM64). Последовательная уборка двумя роботами ещё не прошла полную проверку от начала до конца. Совместимость других моделей и ARMv7 на реальной колонке не подтверждена.
+
+## Возможности
+
+- Один или несколько роботов в одном аккаунте.
+- Уборка отдельных комнат: пылесос, мытьё полов или комбинированный режим.
+- Свои названия роботов и комнат для голосовых команд.
+- Индивидуальные разрешения уборки комнат; по умолчанию все разрешены.
+- Статус робота и плана уборки, отмена плана, возврат на станцию.
+- Экспериментальные последовательные планы для нескольких роботов.
+
+## Установка и настройка
+
+Требуется YaJarvis **0.11.2+**. В каталоге плагинов найдите Roborock в разделе сообщества. Если он ещё не появился, скачайте подходящий ZIP из [релиза](https://github.com/pavelaizen/yajarvis-roborock/releases) и установите через «Настройки → Каталог → Плагин из файла». Не распаковывайте ZIP. Выберите архитектуру согласно вашей колонке.
+
+1. Откройте **Аккаунт Roborock** и войдите по одноразовому коду из письма. Если аккаунт уже подключён, повторный вход не нужен.
+2. Нажмите «Найти пылесосы». При необходимости дайте им понятные имена.
+3. В разделе **Комнаты и разрешения уборки** выберите робота. Названия берутся из активной карты Roborock; переименование в плагине не изменяет оригинальную карту. Ненужные комнаты можно исключить.
+4. Включите «Разрешить управление пылесосами» после проверки устройств и комнат.
+
+### Примеры
+
+- «Джарвис, пропылесось зал».
+- «Джарвис, пропылесось и помой полы в ванной».
+- «Джарвис, какое состояние пылесоса?»
+- «Джарвис, отправь пылесос на станцию».
+
+Если подключено несколько роботов, укажите их имена. Чтобы избегать конфликтов с другими интеграциями, можно добавить в характер помощника правило: для Roborock использовать инструменты roborock_list, roborock_rooms, roborock_status, roborock_plan, roborock_plan_status и roborock_return_dock; вопросы о состоянии не должны менять состояние устройств.
+
+## Ограничения и безопасность
+
+- Плагин использует неофициальный протокол Roborock V1; он может измениться. Поддержка B01 и других семейств не заявлена.
+- Уборка не начинается при недоступной активной карте или неизвестном идентификаторе комнаты. При исключённых комнатах полный автоматический обход карты запрещён; указывайте разрешённые комнаты. Запрет относится к командам плагина, а не к физическим запретным зонам на карте.
+- В последовательном плане следующий этап начинается только после новой успешной записи предыдущей уборки и возврата робота на станцию. При сбое очередь не продолжается. Перезапуск не возобновляет очередь автоматически.
+- Отмена плана исключает следующие этапы, но сама по себе не гарантирует остановку движущегося робота: отдельно попросите вернуть его на станцию.
+- Вход хранится локально в закрытом файле данных плагина; отключение аккаунта удаляет локальную сессию, но сохраняет настройки имён и комнат. Не публикуйте учётные данные и частные карты.
+- Это независимое расширение сообщества, не официальный продукт Roborock или Яндекса.
+
 ## Development
-Run `go test ./...` and `go vet ./...`. Build with CGO_ENABLED=0 GOOS=linux GOARCH=arm64 or GOARCH=arm GOARM=7. The native host framing protocol is API 1. Package plugin.json, icon.svg, the matching binary named roborock-control, and dependency LICENSE/NOTICE. The manifest arch must match the speaker. No account data, private aliases, job records, or device identifiers in release archives.
- 
-This development preview is not published. Public release requires successful actual-device testing and a license decision.
+
+Go native plugin using the pinned [go-roborock SDK](https://github.com/portpowered/go-roborock) and YaJarvis native API 1. Run `go test ./...` and `go vet ./...`. Build both architectures with `./build.sh` (Go and Python 3 required).
+
+MIT license; dependencies retain their respective licenses. See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
