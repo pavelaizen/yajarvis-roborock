@@ -46,3 +46,11 @@
 Go native plugin using the pinned [go-roborock SDK](https://github.com/portpowered/go-roborock) and YaJarvis native API 1. Run `go test ./...` and `go vet ./...`. Build both architectures with `./build.sh` (Go and Python 3 required).
 
 MIT license; dependencies retain their respective licenses. See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+## Станции на Android
+
+Для Яндекс Станции 1 на Android нужен отдельный пакет `jarvis-plugin-android-arm64.zip`: программа для Linux-станций на Android не подходит. Пакет собирается из готового `jarvis-plugin-arm64.zip`, нужен Android NDK r25 или новее:
+
+```sh
+sh scripts/android.sh путь/к/jarvis-plugin-arm64.zip
+```
